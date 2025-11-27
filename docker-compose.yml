@@ -11,4 +11,5 @@ services:
       - "3001:3001"
     volumes:
       - ./src:/app/src
+      - ./logs:/app/logs
     restart: unless-stopped
