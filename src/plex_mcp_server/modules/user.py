@@ -9,6 +9,7 @@ from mcp.types import ToolAnnotations
 from plexapi.myplex import MyPlexAccount
 from plexapi.server import PlexServer
 
+from ..logging_config import log_tool_call, logger
 from ..types.enums import ToolTag
 from ..types.models import (
     ErrorResponse,
@@ -21,11 +22,13 @@ from ..types.models import (
 from . import connect_to_plex, mcp
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from plexapi.myplex import MyPlexUser
 
 load_dotenv()
 PLEX_USERNAME = os.environ.get("PLEX_USERNAME", None)
-print("Successfully loaded environment variables from .env file")
+logger.debug(f"Loaded PLEX_USERNAME from environment: {PLEX_USERNAME}")
 
 
 @mcp.tool(
@@ -34,6 +37,7 @@ print("Successfully loaded environment variables from .env file")
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def user_search_users(search_term: str | None = None) -> UserSearchResponse | ErrorResponse:
     """Search for users with names, usernames, or emails containing the search term, or list all users if no search term is provided.
 
@@ -60,14 +64,10 @@ async def user_search_users(search_term: str | None = None) -> UserSearchRespons
             found_users = []
             for user in all_users:
                 username = (
-                    user.username.lower()
-                    if user.username
-                    else ""
-                    if hasattr(user, "username")
-                    else ""
+                    user.username.lower() if hasattr(user, "username") and user.username else ""
                 )
-                email = user.email.lower() if hasattr(user, "email") else ""
-                title = user.title.lower() if hasattr(user, "title") else ""
+                email = user.email.lower() if hasattr(user, "email") and user.email else ""
+                title = user.title.lower() if hasattr(user, "title") and user.title else ""
 
                 if (
                     search_term.lower() in username
@@ -80,7 +80,7 @@ async def user_search_users(search_term: str | None = None) -> UserSearchRespons
                 return UserSearchResponse(message=f"No users found matching '{search_term}'.")
 
             # Format the output for found users
-            users_list = []
+            users_list: list[dict[str, Any]] = []
             for user in found_users:
                 is_owner = user.username == account.username
                 user_data = {
@@ -105,7 +105,7 @@ async def user_search_users(search_term: str | None = None) -> UserSearchRespons
             return UserSearchResponse(
                 search_term=search_term,
                 users_found=len(found_users),
-                users=users_list,
+                users=cast("Sequence[dict[str, Any]]", users_list),
             )
         else:
             # List all users
@@ -145,6 +145,7 @@ async def user_search_users(search_term: str | None = None) -> UserSearchRespons
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def user_get_info(
     username: str | None = PLEX_USERNAME,
 ) -> UserDetailsResponse | ErrorResponse:
@@ -240,6 +241,7 @@ async def user_get_info(
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def user_get_on_deck(
     username: str | None = PLEX_USERNAME,
 ) -> UserOnDeckResponse | ErrorResponse:
@@ -250,22 +252,15 @@ async def user_get_on_deck(
     """
     try:
         plex = connect_to_plex()
+        account = plex.myPlexAccount()
 
         # Try to switch to the user account to get their specific on-deck items
-        if (
-            username.lower()
-            if username
-            else plex.myPlexAccount().username.lower() == ""
-            if username
-            else ""
-        ):
+        if not username or username.lower() == account.username.lower():
             # This is the main account, use server directly
             on_deck_items = plex.library.onDeck()
         else:
             # For a different user, we need to get access to their account
             try:
-                account = plex.myPlexAccount()
-
                 # Find the user in the shared users
                 target_user = None
                 for user in account.users():
@@ -344,6 +339,7 @@ async def user_get_on_deck(
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def user_get_watch_history(
     username: str | None = PLEX_USERNAME, limit: int = 10, content_type: str | None = None
 ) -> UserWatchHistoryResponse | ErrorResponse:
@@ -369,7 +365,7 @@ async def user_get_watch_history(
             attempt += 1
 
             # For the main account owner
-            if username.lower() if username else account.username.lower() == "" if username else "":
+            if not username or username.lower() == account.username.lower():
                 history_items = plex.history(maxresults=current_search_limit)
             else:
                 # For a different user, find them in shared users
@@ -438,8 +434,8 @@ async def user_get_watch_history(
         result: dict[str, Any] = {
             "username": username,
             "count": len(filtered_items),
-            "requestedLimit": limit,
-            "contentType": content_type,
+            "requested_limit": limit,
+            "content_type": content_type,
             "items": [],
         }
 
@@ -480,6 +476,7 @@ async def user_get_watch_history(
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def user_get_statistics(
     time_period: str = "last_24_hours", username: str | None = None
 ) -> UserStatisticsResponse | ErrorResponse:
@@ -551,41 +548,52 @@ async def user_get_statistics(
 
         # Filter by username if specified
         target_account_id = None
+        user_verified = False
         if username:
             # Get the account ID for the specified username
             account = plex.myPlexAccount()
 
             # Check if the username matches the owner
-            if username.lower() if username else account.username.lower() == "" if username else "":
+            if username.lower() == account.username.lower():
+                user_verified = True
                 # Find the owner's account ID in the account list
                 for acc in account_list:
-                    if acc.get("name").lower() == username.lower() if username else "":
+                    acc_name = acc.get("name", "")
+                    if acc_name and acc_name.lower() == username.lower():
                         target_account_id = acc.get("id")
                         break
             else:
                 # Check shared users
                 for user in account.users():
-                    if (
-                        user.username.lower()
-                        if username
-                        else username.lower() == ""
-                        if username
-                        else ""
-                        or (
-                            hasattr(user, "title") and user.title.lower() == username.lower()
-                            if username
-                            else ""
-                        )
-                    ):
+                    user_username = user.username.lower() if user.username else ""
+                    user_title = user.title.lower() if hasattr(user, "title") and user.title else ""
+
+                    if username.lower() == user_username or username.lower() == user_title:
+                        user_verified = True
                         # Find this user's account ID in the account list
+                        # Try matching by username first, then by title
                         for acc in account_list:
-                            if acc.get("name").lower() == user.username.lower() if username else "":
+                            acc_name = acc.get("name", "")
+                            if acc_name and (
+                                acc_name.lower() == user_username or acc_name.lower() == user_title
+                            ):
                                 target_account_id = acc.get("id")
                                 break
                         break
 
+            # If user not found at all, return error
+            if not user_verified:
+                return ErrorResponse(message=f"User '{username}' not found.")
+
+            # If user exists but has no statistics, return empty stats
             if target_account_id is None:
-                return ErrorResponse(message=f"User '{username}' not found in the statistics data.")
+                return UserStatisticsResponse(
+                    time_period=time_period,
+                    user_filter=username,
+                    total_users=0,
+                    stats_generated_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    users=[],
+                )
 
         # Process the statistics data
         user_stats: dict[int, dict[str, Any]] = {}

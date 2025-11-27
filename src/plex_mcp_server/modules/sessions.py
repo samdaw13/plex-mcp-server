@@ -3,6 +3,7 @@ from typing import Any
 
 from mcp.types import ToolAnnotations
 
+from ..logging_config import log_tool_call
 from ..types.enums import ToolTag
 from ..types.models import (
     ErrorResponse,
@@ -21,11 +22,12 @@ from . import connect_to_plex, mcp
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
-async def sessions_get_active(unused: str | None = None) -> SessionsActiveResponse | ErrorResponse:
+@log_tool_call
+async def sessions_get_active(_unused: str | None = None) -> SessionsActiveResponse | ErrorResponse:
     """Get information about current playback sessions, including IP addresses.
 
     Args:
-        unused: Unused parameter to satisfy the function signature
+        _unused: Unused parameter to satisfy the function signature
     """
     try:
         plex = connect_to_plex()
@@ -206,6 +208,7 @@ async def sessions_get_active(unused: str | None = None) -> SessionsActiveRespon
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def sessions_get_media_playback_history(
     media_title: str | None = None,
     library_name: str | None = None,

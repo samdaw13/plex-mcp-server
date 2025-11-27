@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from mcp.types import ToolAnnotations
 from plexapi.exceptions import NotFound
 
+from ..logging_config import log_tool_call
 from ..types.enums import ToolTag
 from ..types.models import (
     ActiveClientsResponse,
@@ -35,6 +36,7 @@ if TYPE_CHECKING:
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def client_list(include_details: bool = True) -> ClientListResponse | ErrorResponse:
     """List all available Plex clients connected to the server.
 
@@ -111,6 +113,7 @@ async def client_list(include_details: bool = True) -> ClientListResponse | Erro
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def client_get_details(client_name: str) -> ClientDetailsResponse | ErrorResponse:
     """Get detailed information about a specific Plex client.
 
@@ -192,6 +195,7 @@ async def client_get_details(client_name: str) -> ClientDetailsResponse | ErrorR
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def client_get_timelines(client_name: str) -> ClientTimelineResponse | ErrorResponse:
     """Get the current timeline information for a specific Plex client.
 
@@ -359,6 +363,7 @@ async def client_get_timelines(client_name: str) -> ClientTimelineResponse | Err
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def client_get_active() -> ActiveClientsResponse | ErrorResponse:
     """Get all clients that are currently playing media.
 
@@ -451,6 +456,7 @@ async def client_get_active() -> ActiveClientsResponse | ErrorResponse:
     tags={ToolTag.WRITE.value},
     annotations=ToolAnnotations(idempotentHint=False),
 )
+@log_tool_call
 async def client_start_playback(
     media_title: str,
     client_name: str | None = None,
@@ -609,6 +615,7 @@ async def client_start_playback(
     tags={ToolTag.WRITE.value},
     annotations=ToolAnnotations(idempotentHint=False),
 )
+@log_tool_call
 async def client_control_playback(
     client_name: str, action: str, parameter: int | None = None, media_type: str = "video"
 ) -> SuccessResponse | ErrorResponse:
@@ -762,6 +769,7 @@ async def client_control_playback(
     tags={ToolTag.WRITE.value},
     annotations=ToolAnnotations(idempotentHint=False),
 )
+@log_tool_call
 async def client_navigate(client_name: str, action: str) -> SuccessResponse | ErrorResponse:
     """Navigate a Plex client interface.
 
@@ -846,6 +854,7 @@ async def client_navigate(client_name: str, action: str) -> SuccessResponse | Er
     tags={ToolTag.WRITE.value},
     annotations=ToolAnnotations(idempotentHint=False),
 )
+@log_tool_call
 async def client_set_streams(
     client_name: str,
     audio_stream_id: str | None = None,

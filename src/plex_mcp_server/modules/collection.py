@@ -3,6 +3,7 @@ from typing import Any
 from mcp.types import ToolAnnotations
 from plexapi.exceptions import NotFound
 
+from ..logging_config import log_tool_call
 from ..types.enums import ToolTag
 from ..types.models import (
     CollectionAddResponse,
@@ -25,6 +26,7 @@ from . import connect_to_plex, mcp
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def collection_list(
     library_name: str | None = None,
 ) -> CollectionListResponse | ErrorResponse:
@@ -113,6 +115,7 @@ async def collection_list(
     tags={ToolTag.WRITE.value},
     annotations=ToolAnnotations(idempotentHint=False),
 )
+@log_tool_call
 async def collection_create(
     collection_title: str,
     library_name: str,
@@ -232,6 +235,7 @@ async def collection_create(
     tags={ToolTag.WRITE.value},
     annotations=ToolAnnotations(idempotentHint=False),
 )
+@log_tool_call
 async def collection_add_to(
     collection_title: str | None = None,
     collection_id: int | None = None,
@@ -433,6 +437,7 @@ async def collection_add_to(
     tags={ToolTag.WRITE.value},
     annotations=ToolAnnotations(idempotentHint=False),
 )
+@log_tool_call
 async def collection_remove_from(
     collection_title: str | None = None,
     collection_id: int | None = None,
@@ -567,6 +572,7 @@ async def collection_remove_from(
     tags={ToolTag.DELETE.value},
     annotations=ToolAnnotations(destructiveHint=True, idempotentHint=True),
 )
+@log_tool_call
 async def collection_delete(
     collection_title: str | None = None,
     collection_id: int | None = None,
@@ -664,6 +670,7 @@ async def collection_delete(
     tags={ToolTag.WRITE.value},
     annotations=ToolAnnotations(idempotentHint=True),
 )
+@log_tool_call
 async def collection_edit(
     collection_title: str | None = None,
     collection_id: int | None = None,

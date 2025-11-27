@@ -9,6 +9,7 @@ from plexapi.base import PlexPartialObject
 from plexapi.exceptions import NotFound
 from plexapi.video import Episode, Movie, Show, Video
 
+from ..logging_config import log_tool_call
 from ..types.enums import ToolTag
 from ..types.models import (
     AvailableArtworkItem,
@@ -35,6 +36,7 @@ if TYPE_CHECKING:
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def media_search(
     query: str, content_type: str | None = None
 ) -> MediaSearchResponse | ErrorResponse:
@@ -99,6 +101,7 @@ async def media_search(
         response = requests.get(search_url, headers=headers, timeout=10)
         response.raise_for_status()
         data = response.json()
+        print(data)
 
         # For consistency, return in the same format as before but using the direct HTTP response
         if "MediaContainer" not in data or "SearchResult" not in data.get("MediaContainer", {}):
@@ -256,6 +259,7 @@ async def media_search(
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def media_get_details(
     media_title: str | None = None,
     media_id: int | None = None,
@@ -663,6 +667,7 @@ def get_media_details(
     tags={ToolTag.WRITE.value},
     annotations=ToolAnnotations(idempotentHint=True),
 )
+@log_tool_call
 async def media_edit_metadata(
     media_title: str,
     library_name: str | None = None,
@@ -846,6 +851,7 @@ async def media_edit_metadata(
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def media_get_artwork(
     media_title: str | None = None,
     media_id: int | None = None,
@@ -1027,6 +1033,7 @@ async def media_get_artwork(
     tags={ToolTag.DELETE.value},
     annotations=ToolAnnotations(destructiveHint=True, idempotentHint=True),
 )
+@log_tool_call
 async def media_delete(
     media_title: str | None = None,
     media_id: int | None = None,
@@ -1223,6 +1230,7 @@ async def media_delete(
     tags={ToolTag.WRITE.value},
     annotations=ToolAnnotations(idempotentHint=True),
 )
+@log_tool_call
 async def media_set_artwork(
     media_title: str,
     library_name: str | None = None,
@@ -1339,6 +1347,7 @@ async def media_set_artwork(
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def media_list_available_artwork(
     media_title: str | None = None,
     media_id: int | None = None,
