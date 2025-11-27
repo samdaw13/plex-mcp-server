@@ -1,5 +1,5 @@
 import asyncio
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urljoin
 
 import aiohttp
@@ -8,6 +8,7 @@ from mcp.types import ToolAnnotations
 from plexapi.exceptions import NotFound
 from plexapi.server import PlexServer
 
+from ..logging_config import log_tool_call
 from ..types.enums import ToolTag
 from ..types.models import (
     ErrorResponse,
@@ -39,9 +40,14 @@ def get_plex_headers(plex: PlexServer) -> dict[str, Any]:
 async def async_get_json(
     session: ClientSession, url: str, headers: dict[str, Any]
 ) -> dict[str, Any]:
-    """Helper function to make async HTTP requests"""
+    """Helper function to make async HTTP requests with proper encoding handling"""
     async with session.get(url, headers=headers) as response:
-        return await response.json()
+        # Read text with error handling for invalid UTF-8 sequences
+        # This handles cases where Plex data contains non-UTF-8 characters
+        text = await response.text(encoding="utf-8", errors="replace")
+        import json
+
+        return json.loads(text)
 
 
 @mcp.tool(
@@ -50,6 +56,7 @@ async def async_get_json(
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def library_list() -> LibraryListResponse | ErrorResponse:
     """List all available libraries on the Plex server."""
     try:
@@ -82,6 +89,7 @@ async def library_list() -> LibraryListResponse | ErrorResponse:
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def library_get_stats(library_name: str) -> LibraryStatsResponse | ErrorResponse:
     """Get statistics for a specific library.
 
@@ -336,6 +344,7 @@ async def library_get_stats(library_name: str) -> LibraryStatsResponse | ErrorRe
     tags={ToolTag.WRITE.value},
     annotations=ToolAnnotations(idempotentHint=True),
 )
+@log_tool_call
 async def library_refresh(
     library_name: str | None = None,
 ) -> LibraryRefreshResponse | ErrorResponse:
@@ -381,6 +390,7 @@ async def library_refresh(
     tags={ToolTag.WRITE.value},
     annotations=ToolAnnotations(idempotentHint=True),
 )
+@log_tool_call
 async def library_scan(
     library_name: str, path: str | None = None
 ) -> LibraryScanResponse | ErrorResponse:
@@ -433,6 +443,7 @@ async def library_scan(
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def library_get_details(library_name: str) -> LibraryDetailsResponse | ErrorResponse:
     """Get detailed information about a specific library, including folder paths and settings.
 
@@ -507,6 +518,7 @@ async def library_get_details(library_name: str) -> LibraryDetailsResponse | Err
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def library_get_recently_added(
     count: int = 50, library_name: str | None = None
 ) -> LibraryRecentlyAddedResponse | ErrorResponse:
@@ -637,15 +649,19 @@ async def library_get_recently_added(
 
 @mcp.tool(
     name="library_get_contents",
-    description="Get the full contents of a specific library",
+    description="Get the full contents of a specific library with detailed information including view counts. Can sort by most watched.",
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
-async def library_get_contents(library_name: str) -> LibraryContentsResponse | ErrorResponse:
+@log_tool_call
+async def library_get_contents(
+    library_name: str, sort_by_views: bool = False
+) -> LibraryContentsResponse | ErrorResponse:
     """Get the full contents of a specific library.
 
     Args:
         library_name: Name of the library to get contents from
+        sort_by_views: If True, sort results by view count (highest first). Useful for finding most watched content.
     """
     try:
         plex = connect_to_plex()
@@ -689,7 +705,8 @@ async def library_get_contents(library_name: str) -> LibraryContentsResponse | E
                         if resolution and codec:
                             media_info = {"resolution": resolution, "codec": codec}
 
-                    watched = item.get("viewCount", 0) > 0
+                    view_count = item.get("viewCount", 0)
+                    watched = view_count > 0
 
                     items.append(
                         {
@@ -697,6 +714,7 @@ async def library_get_contents(library_name: str) -> LibraryContentsResponse | E
                             "year": year,
                             "duration": {"hours": hours, "minutes": minutes},
                             "mediaInfo": media_info,
+                            "viewCount": view_count,
                             "watched": watched,
                         }
                     )
@@ -721,6 +739,7 @@ async def library_get_contents(library_name: str) -> LibraryContentsResponse | E
                     watched = (
                         episode_count > 0 and show_data.get("viewedLeafCount", 0) == episode_count
                     )
+                    view_count = item.get("viewCount", 0)
 
                     items.append(
                         {
@@ -728,6 +747,7 @@ async def library_get_contents(library_name: str) -> LibraryContentsResponse | E
                             "year": year,
                             "seasonCount": season_count,
                             "episodeCount": episode_count,
+                            "viewCount": view_count,
                             "watched": watched,
                         }
                     )
@@ -781,7 +801,7 @@ async def library_get_contents(library_name: str) -> LibraryContentsResponse | E
                         track_skip_count if track_skip_count > 0 else orig_skip_count
                     )
 
-                for _artist_name, info in artists_info.items():
+                for info in artists_info.values():
                     items.append(
                         {
                             "title": info["title"],
@@ -795,6 +815,16 @@ async def library_get_contents(library_name: str) -> LibraryContentsResponse | E
             else:
                 for item in all_data.get("Metadata", []):
                     items.append({"title": item.get("title", "")})
+
+            # Sort by view count if requested
+            if sort_by_views and items and isinstance(items[0], dict) and "viewCount" in items[0]:
+                # Type narrowing: at this point we know items are all dicts
+                dict_items = [item for item in items if isinstance(item, dict)]
+                items = sorted(
+                    dict_items,
+                    key=lambda x: cast("dict[str, Any]", x).get("viewCount", 0),
+                    reverse=True,
+                )
 
             return LibraryContentsResponse(
                 name=target_section["title"],

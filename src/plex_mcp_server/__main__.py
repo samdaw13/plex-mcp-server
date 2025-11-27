@@ -4,6 +4,8 @@ import os
 
 import uvicorn
 
+from .logging_config import logger
+
 
 def main() -> None:
     """Main entry point for the application."""
@@ -12,12 +14,12 @@ def main() -> None:
     debug = os.environ.get("FASTMCP_DEBUG", "False") == "True"
     reload = os.environ.get("FASTMCP_RELOAD", str(debug)).lower() in ("true", "1", "yes")
 
-    print("Starting Plex MCP Server with SSE transport...")
-    print(f"Server will listen on http://{host}:{port}")
-    print("SSE endpoint: /sse")
-    print(f"Plex URL: {os.environ.get('PLEX_URL', 'Not set')}")
-    print(f"Debug mode: {debug}")
-    print(f"Hot reload: {reload}")
+    logger.info("Starting Plex MCP Server with SSE transport...")
+    logger.info(f"Server will listen on http://{host}:{port}")
+    logger.info("SSE endpoint: /sse")
+    logger.info(f"Plex URL: {os.environ.get('PLEX_URL', 'Not set')}")
+    logger.info(f"Debug mode: {debug}")
+    logger.info(f"Hot reload: {reload}")
 
     if reload:
         uvicorn.run(

@@ -20,7 +20,8 @@
       "Bash(docker compose up:*)",
       "Bash(docker compose exec:*)",
       "Bash(docker compose:*)",
-      "mcp__ide__getDiagnostics"
+      "mcp__ide__getDiagnostics",
+      "Bash(cat:*)"
     ],
     "deny": [],
     "ask": []

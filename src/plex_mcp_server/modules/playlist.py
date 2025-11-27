@@ -5,6 +5,7 @@ import requests
 from mcp.types import ToolAnnotations
 from plexapi.exceptions import NotFound
 
+from ..logging_config import log_tool_call, logger
 from ..types.enums import ToolTag
 from ..types.models import (
     ErrorResponse,
@@ -35,6 +36,7 @@ if TYPE_CHECKING:
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def playlist_list(
     library_name: str | None = None, content_type: str | None = None
 ) -> PlaylistListResponse | ErrorResponse:
@@ -119,6 +121,7 @@ async def playlist_list(
     tags={ToolTag.WRITE.value},
     annotations=ToolAnnotations(idempotentHint=False),
 )
+@log_tool_call
 async def playlist_create(
     playlist_title: str,
     item_titles: list[str],
@@ -177,6 +180,7 @@ async def playlist_create(
     tags={ToolTag.WRITE.value},
     annotations=ToolAnnotations(idempotentHint=True),
 )
+@log_tool_call
 async def playlist_edit(
     playlist_title: str | None = None,
     playlist_id: int | None = None,
@@ -294,6 +298,7 @@ async def playlist_edit(
     tags={ToolTag.WRITE.value},
     annotations=ToolAnnotations(idempotentHint=True),
 )
+@log_tool_call
 async def playlist_upload_poster(
     playlist_title: str | None = None,
     playlist_id: int | None = None,
@@ -419,6 +424,7 @@ async def playlist_upload_poster(
     tags={ToolTag.WRITE.value},
     annotations=ToolAnnotations(idempotentHint=False),
 )
+@log_tool_call
 async def playlist_copy_to_user(
     playlist_title: str | None = None,
     playlist_id: int | None = None,
@@ -524,6 +530,7 @@ async def playlist_copy_to_user(
     tags={ToolTag.WRITE.value},
     annotations=ToolAnnotations(idempotentHint=False),
 )
+@log_tool_call
 async def playlist_add_to(
     playlist_title: str | None = None,
     playlist_id: int | None = None,
@@ -706,6 +713,7 @@ async def playlist_add_to(
     tags={ToolTag.WRITE.value},
     annotations=ToolAnnotations(idempotentHint=False),
 )
+@log_tool_call
 async def playlist_remove_from(
     playlist_title: str | None = None,
     playlist_id: int | None = None,
@@ -830,6 +838,7 @@ async def playlist_remove_from(
     tags={ToolTag.DELETE.value},
     annotations=ToolAnnotations(destructiveHint=True, idempotentHint=True),
 )
+@log_tool_call
 async def playlist_delete(
     playlist_title: str | None = None, playlist_id: int | None = None
 ) -> PlaylistDeleteResponse | MediaDetailsListResponse | ErrorResponse:
@@ -921,6 +930,7 @@ async def playlist_delete(
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def playlist_get_contents(
     playlist_title: str | None = None, playlist_id: int | None = None
 ) -> PlaylistContentsResponse | MediaDetailsListResponse | ErrorResponse:
@@ -962,7 +972,7 @@ async def playlist_get_contents(
                     return ErrorResponse(message=f"Playlist with ID '{playlist_id}' not found")
 
                 # Get playlist contents
-                print(playlist)
+                logger.debug(f"Fetched playlist: {playlist}")
                 return get_playlist_contents(playlist)
             except Exception as e:
                 if "500" in str(e):
@@ -1009,7 +1019,7 @@ async def playlist_get_contents(
 
 def get_playlist_contents(playlist: Any) -> PlaylistContentsResponse | ErrorResponse:
     """Helper function to get formatted playlist contents."""
-    print(playlist)
+    logger.debug(f"Getting contents for playlist: {playlist}")
     try:
         items = playlist.items()
         playlist_items: list[dict[str, str | int | None] | PlaylistItemInfo] = []

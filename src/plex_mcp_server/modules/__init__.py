@@ -8,18 +8,20 @@ from fastmcp import FastMCP
 from plexapi.myplex import MyPlexAccount
 from plexapi.server import PlexServer
 
+from ..logging_config import logger
+
 # Add dotenv for .env file support
 try:
     from dotenv import load_dotenv
 
     # Load environment variables from .env file
     load_dotenv()
-    print("Successfully loaded environment variables from .env file")
+    logger.info("Successfully loaded environment variables from .env file")
 except ImportError:
-    print(
-        "Warning: python-dotenv not installed. Environment variables won't be loaded from .env file."
+    logger.warning(
+        "python-dotenv not installed. Environment variables won't be loaded from .env file. "
+        "Install with: pip install python-dotenv"
     )
-    print("Install with: pip install python-dotenv")
 
 # Initialize FastMCP server
 mcp = FastMCP[Any]("plex-server")

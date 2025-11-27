@@ -1,5 +1,6 @@
 """Pydantic models for MCP tool parameters and responses."""
 
+from collections.abc import Sequence
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -975,7 +976,7 @@ class UserSearchResponse(BaseModel):
     model_config = {"extra": "allow"}
     search_term: str | None = None
     users_found: int | None = None
-    users: list[dict[str, Any] | UserInfo] | None = None
+    users: Sequence[dict[str, Any] | UserInfo] | None = None
     total_users: int | None = None
     owner: dict[str, str] | None = None
     shared_users: list[dict[str, str | None]] | None = None

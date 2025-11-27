@@ -8,6 +8,7 @@ from zipfile import ZipFile
 import requests
 from mcp.types import ToolAnnotations
 
+from ..logging_config import log_tool_call, logger
 from ..types.enums import ToolTag
 from ..types.models import (
     AlertInfo,
@@ -36,6 +37,7 @@ if TYPE_CHECKING:
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def server_get_plex_logs(
     num_lines: int = 100, log_type: str = "server"
 ) -> ServerLogsResponse | ErrorResponse:
@@ -136,6 +138,7 @@ def extract_log_from_zip(zip_ref: ZipFile, log_file_name: str) -> str:
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def server_get_info() -> ServerInfoResponse | ErrorResponse:
     """Get detailed information about the Plex server.
 
@@ -180,6 +183,7 @@ async def server_get_info() -> ServerInfoResponse | ErrorResponse:
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def server_get_bandwidth(
     timespan: str | None = None, lan: str | None = None
 ) -> ServerBandwidthResponse | ErrorResponse:
@@ -257,6 +261,7 @@ async def server_get_bandwidth(
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def server_get_current_resources() -> ServerResourcesResponse | ErrorResponse:
     """Get resource usage information from the Plex server.
 
@@ -306,6 +311,7 @@ async def server_get_current_resources() -> ServerResourcesResponse | ErrorRespo
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def server_get_butler_tasks() -> ServerButlerTasksResponse | ErrorResponse:
     """Get information about Plex Butler tasks.
 
@@ -383,6 +389,7 @@ async def server_get_butler_tasks() -> ServerButlerTasksResponse | ErrorResponse
     tags={ToolTag.READ.value},
     annotations=ToolAnnotations(readOnlyHint=True),
 )
+@log_tool_call
 async def server_get_alerts(timeout: int = 15) -> ServerAlertsResponse | ErrorResponse:
     """Get real-time alerts from the Plex server by listening on a websocket.
 
@@ -400,8 +407,8 @@ async def server_get_alerts(timeout: int = 15) -> ServerAlertsResponse | ErrorRe
 
         # Define callback function to process alerts
         def alert_callback(data: Any) -> None:
-            # Print the raw data to help with debugging
-            print(f"Raw alert data received: {data}")
+            # Log the raw data to help with debugging
+            logger.debug(f"Raw alert data received: {data}")
 
             try:
                 # Extract alert information from the raw notification data
@@ -414,8 +421,8 @@ async def server_get_alerts(timeout: int = 15) -> ServerAlertsResponse | ErrorRe
                 # Create a simplified single-line text representation of the alert
                 alert_text = f"ALERT: {alert_type} - {alert_title} - {alert_description}"
 
-                # Print to console in real-time
-                print(alert_text)
+                # Log alert in real-time
+                logger.info(alert_text)
 
                 # Store alert info for JSON response
                 alert_info = {
@@ -427,11 +434,11 @@ async def server_get_alerts(timeout: int = 15) -> ServerAlertsResponse | ErrorRe
                 }
                 alerts_data.append(alert_info)
             except Exception as e:
-                print(f"Error processing alert data: {e}")
+                logger.error(f"Error processing alert data: {e}")
                 # Still try to store some information even if processing fails
                 alerts_data.append({"error": str(e), "raw_data": str(data)})
 
-        print(f"Starting alert listener for {timeout} seconds...")
+        logger.info(f"Starting alert listener for {timeout} seconds...")
 
         # Start the alert listener
         listener = plex.startAlertListener(alert_callback)
@@ -441,7 +448,7 @@ async def server_get_alerts(timeout: int = 15) -> ServerAlertsResponse | ErrorRe
 
         # Stop the listener
         listener.stop()
-        print(f"Alert listener stopped after {timeout} seconds.")
+        logger.info(f"Alert listener stopped after {timeout} seconds.")
 
         # Format alerts as JSON
         return ServerAlertsResponse(status="success", data=alerts_data)
@@ -455,6 +462,7 @@ async def server_get_alerts(timeout: int = 15) -> ServerAlertsResponse | ErrorRe
     tags={ToolTag.WRITE.value},
     annotations=ToolAnnotations(idempotentHint=True),
 )
+@log_tool_call
 async def server_run_butler_task(task_name: str) -> ServerRunButlerResponse | ErrorResponse:
     """Manually run a specific Plex Butler task now.
 
@@ -484,11 +492,11 @@ async def server_run_butler_task(task_name: str) -> ServerRunButlerResponse | Er
         # Disable SSL verification if using https
         verify = isinstance(base_url, str) and not base_url.startswith("https")
 
-        print(f"Running butler task: {task_name}")
+        logger.info(f"Running butler task: {task_name}")
         response = requests.post(url, headers=headers, verify=verify)
 
-        print(f"Response status: {response.status_code}")
-        print(f"Response text: {response.text}")
+        logger.debug(f"Response status: {response.status_code}")
+        logger.debug(f"Response text: {response.text}")
 
         # Add 202 Accepted to the list of successful status codes
         if response.status_code in [200, 201, 202, 204]:
